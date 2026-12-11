@@ -7,6 +7,7 @@ test('app Play handler commits and reloads a full turn; rejects incomplete respo
   class Element {
     constructor(){this.value='';this.dataset={};this.style={};this.children=[]}
     append(...x){this.children.push(...x)}
+    prepend(...x){this.children.unshift(...x)}
     appendChild(x){this.append(x);return x}
     replaceChildren(...x){this.children=x}
     setAttribute(){}
@@ -29,6 +30,10 @@ test('app Play handler commits and reloads a full turn; rejects incomplete respo
   const storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   const html=fs.readFileSync(__dirname+'/index.html','utf8');
   assert.match(html,/<script src="campaign-tracker\.js\?v=1"><\/script><script>/);
+  const play=html.slice(html.indexOf('<section id="Play">'),html.indexOf('<section id="Map"'));
+  assert.ok(play.indexOf('id="dmChoices"') < play.indexOf('id="dmAction"'));
+  assert.ok(play.indexOf('id="dmAction"') < play.indexOf('id="dmLog"'));
+  assert.ok(play.indexOf('id="dmLog"') < play.indexOf('id="visualStage"'));
   const game=html.match(/<script>([\s\S]*?)<\/script>/)[1];
   const tracker=fs.readFileSync(__dirname+'/campaign-tracker.js','utf8');
   let malformed=false, prompt;
@@ -54,6 +59,7 @@ test('app Play handler commits and reloads a full turn; rejects incomplete respo
     return {get,env};
   };
   let {get}=load();
+  assert.equal(get('liveGame').hidden,false,'Existing campaign should open ready to play');
   get('resumeBtn').onclick();
   get('dmPassword').value='fake-password';
   get('dmAction').value='Look for the brass lantern';
@@ -63,6 +69,8 @@ test('app Play handler commits and reloads a full turn; rejects incomplete respo
   assert.equal(save.rpg.gold,121);
   assert.equal(save.rpg.silver,22);
   assert.equal(save.dmTurns.length,fixture.dmTurns.length+2);
+  assert.equal(get('dmLog').children[0].children[1].textContent,'The party finds a lantern.');
+  assert.equal(get('dmLog').children.at(-1).children[1].textContent,fixture.dmTurns[0].text);
   assert.equal(save.campaign.events[0].unbased.xp,12);
   assert.equal(save.quests[0].deadline,'Dawn');
   assert.match(prompt,/olderEvidence.*forgotten crypt/);
@@ -72,6 +80,7 @@ test('app Play handler commits and reloads a full turn; rejects incomplete respo
   assert.deepEqual(JSON.parse(store.get('hc2')),save);
   await get('dmBegin').onclick();
   assert.match(get('dmStatus').textContent,/Choices refreshed/);
+  assert.equal(get('dmLog').children[0].textContent,'The party finds a lantern.');
   assert.deepEqual(JSON.parse(store.get('hc2')).campaign,save.campaign);
   ({get}=load());
   get('memorySearch').value='brass lantern';
